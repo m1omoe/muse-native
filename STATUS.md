@@ -57,3 +57,43 @@
 5. **保活实际存活时长**：仅音频保活、音频+定位保活两种配置下，锁屏静置后 `/healthz` 还通不通、心跳断档多长；被 jetsam 杀掉后无自启手段（系统限制），只能靠压内存降低概率。
 6. **长回答稳定性**：虚拟列表滚动渲染下 `pollChat()` 取的 innerText 是否完整（超长代码块、表格），增量前缀差算法在文本被页面重排时会整段重发（czg 原版同行为），下游客户端是否接受。
 7. **CI 首次编译**：本机无 Xcode 未编译过，首次 Actions 构建若报错按日志修。
+
+---
+
+## v0.2 协议补齐（2026-12-08，代码完成；未推 GitHub、未构建）
+
+按 PORT-MAP-v2.md 的 v0.2 排期补齐协议面：全部是 LocalServer 路由层与纯逻辑移植，零页面改动（muse-bridge.js 未动），对话仍走一期 ChatDriver 链路。
+
+| 项 | 文件 | 内容 |
+|---|---|---|
+| 模型与别名 | 新增 `Models.swift` | /v1/models 改报 3 个真实模型（见下）；MODEL_ALIASES 整表移植并已脚本核对与 czg 逐条一致（47 条：文本 33、图 6、视频 8）；resolve_model 直译（小写归一、空名用 default）；一期的 muse-chat 降为别名，仍可用 |
+| 对话端点增强 | `LocalServer.swift` | build_chat_prompt 完整版（tool 角色转【工具执行结果】、assistant 仅 tool_calls 转【请求调用工具】并截 600 字、content list 取 input_text/output_text、image_url 记「[图片]」、system 里 danger-full-access 替换）；顶层 prompt 字段兜底；_pace_text 节奏（普通流式走 DeltaPacer 按 2 字/12ms 切片，tools 缓冲模式在 flush 时同步切片补发）；stream_options.include_usage 时在 [DONE] 前补 usage 分片；驱动失败状态码改 502（对齐 czg 的生成错误映射） |
+| /v1/responses | `LocalServer.swift` | instructions/input 归一（_responses_messages 直译，含 function_call / function_call_output 扁平化）后走同一 prompt 链路；非流式 envelope（usage 用 input_tokens/output_tokens 口径）；流式事件链 response.created → output_item.added → content_part.added → output_text.delta → output_text.done → output_item.done → response.completed，失败发 response.failed；SSE 帧新增 event: 行支持（HTTPResponder.sendEvent） |
+| /v1/messages | `LocalServer.swift` | Anthropic 子集：system（str/list）与 messages 的 text/tool_result/tool_use 块扁平化（【系统设定】、User:/Assistant:、【工具结果】、【调用工具】）后走同一链路；非流式返回 Anthropic message 体（stop_reason=end_turn）；流式事件链 message_start → content_block_start → content_block_delta → content_block_stop → message_delta → message_stop，失败发 error 事件；req.tools 不处理、不返回结构化 tool_use（czg 同口径） |
+| tools 适配（默认关） | 新增 `ToolProtocol.swift` | build_tools_prompt / parse_tool_calls / _as_tool_calls / _describe_params 直译（解析三形态：代码块倒序找、裸 JSON、内嵌 JSON）；开关在 AuthConfig（对应 MUSE2API_TOOL_PROTOCOL，默认关）；开启后 chat/completions 注入协议提示词并把输出解析回 tool_calls（finish_reason=tool_calls，流式分两片发 id/name 与 arguments）。与 czg 的两处差异：参数描述按参数名排序输出（Swift 字典无序，为输出稳定）；流式 tools 模式全量缓冲后一次解析，不做 czg 的「判为文本后转直流」 |
+| usage 估算（默认关） | 新增 `UsageEstimator.swift` | estimate_tokens 直译（CJK 每字 1、其余每 4 字符 1、向上取整）；开关对应 MUSE2API_ESTIMATE_USAGE，默认关；开启后三端点 usage 为估算值且响应带 X-Muse2api-Usage: estimated 头，关闭时恒 0（与一期一致） |
+| 鉴权与 Key 管理 | 新增 `AuthConfig.swift`；改 `ContentView.swift`、`MuseNativeApp.swift` | Key 首次启动自动生成（m2a_ 前缀）存 UserDefaults 设置项；界面状态条下新增「接口设置」折叠区（Key 展示/轮换 + 鉴权、tools、usage 三开关）；校验规则照 czg auth()：x-api-key 优先、其次 Authorization: Bearer；**鉴权开关默认关**（未启用或 key 为空不校验，一期客户端已按无鉴权接入回环，默认开启会打断现有调用，与任务口径「未设置则不校验」一致）；/admin/apikey 与 /admin/apikey/rotate 已实现（rotate 回主队列轮换、立即生效）。与 czg 的差异：Key 存 UserDefaults 而非 .env/Keychain（回环场景，后续可迁 Keychain） |
+| 错误体与 CORS | `LocalServer.swift` | 错误统一 OpenAI 风格 {error:{message,type,param,code}}（type 按 czg _err_type 映射：404 not_found_error、429 rate_limit_error、5xx server_error、其余 invalid_request_error）；全部响应带 Access-Control-Allow-Origin: *；新增 OPTIONS 预检（204 + Allow-Methods/Headers）；请求 path 剥查询串后再路由 |
+| /readyz | `LocalServer.swift` | 返回 {status, accounts, browser_running}：单账号口径 accounts=1；browser_running 近似为 WebView 已加载页面（AppEnvironment 注入 pageReadyProvider），未加载时 status=no_account |
+| 生图/生视频占位 | `LocalServer.swift` | POST /v1/images/generations、/v1/images/edits、/v1/images/tasks 与 /v1/videos、/v1/videos/generations 显式返回 501（文案注明实现期次 v0.4/v0.6），不再落 404 |
+| 版本 | `project.yml` | MARKETING_VERSION 与 CFBundleShortVersionString 升 0.2.0，build 升 2；project.yml 的 sources 按目录收集，新增 4 个 Swift 文件自动纳入，无需登记 |
+
+### /v1/models 现在返回什么
+
+```json
+{"object": "list", "data": [
+  {"id": "muse-spark", "object": "model", "owned_by": "muse", "description": "Muse Spark —— 文本 / 代码对话（网页免费额度，支持流式）"},
+  {"id": "muse-image", "object": "model", "owned_by": "muse", "description": "Muse Image —— 文生图 / 图像编辑（网页免费额度）"},
+  {"id": "muse-video", "object": "model", "owned_by": "muse", "description": "Muse Video —— 文生视频 / 图生视频（网页免费额度）"}
+]}
+```
+
+模型字段处理：chat/responses/messages 入口都先 resolve_model（默认 muse-spark）；图/视频别名误入对话端点时与 czg 一致——照常走网页助手对话，响应 model 字段回解析后的名字。
+
+### v0.2 未做（按排期在后续版本）
+
+/readyz 的真实登录态判定（现为近似口径）、/v1/media 与 HTTP Range（v0.3）、生图（v0.4）、参考图（v0.5）、视频（v0.6）、账号池（v0.7）、/admin 其余接口与 admin.html 托管（v0.3/v0.7）。已知保留问题：手写 HTTP 层仍是一连接一请求后 close（keep-alive 未支持），与 PORT-MAP v0.2 风险项一致，待主流客户端兼容性验证后再定。
+
+### 写入损坏记录（重要，下轮构建前必看）
+
+本轮 muse.write 写入 `LocalServer.swift`、`ToolProtocol.swift` 时发生与一期构建事故同源的字节级损坏：全文件缩进被剥、三元表达式空格粘连（`x? "a": "b"` 会被当可选链）、`if !`/`guard !`/`case .` 的空格被吞、【】包裹的中文串整段丢失、字符串内多空格序列被压成单空格。已用脚本逐项修复并复验：粘连扫描 CLEAN、【】串计数与 czg 原文一致、别名表与 czg 逐条比对一致。`Models.swift`、`AuthConfig.swift`、`UsageEstimator.swift` 未受影响。**后续推送 GitHub 前，务必对这两个文件再跑一次同样的粘连/【】扫描**；若同步链路再次损坏，构建会重现一期的空格类报错。

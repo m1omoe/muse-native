@@ -13,6 +13,7 @@ struct WebViewContainer: UIViewRepresentable {
 struct ContentView: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var server: LocalServer
+    @EnvironmentObject var auth: AuthConfig
     @EnvironmentObject var heartbeat: Heartbeat
     @EnvironmentObject var audioKeepAlive: SilentAudioKeepAlive
     @State private var locationOn: Bool = false
@@ -58,12 +59,38 @@ struct ContentView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
+            settingsGroup
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .onChange(of: locationOn) { _, on in
             if on { env.locationKeepAlive.start() } else { env.locationKeepAlive.stop() }
         }
+    }
+
+    /// 接口设置（v0.2）：API Key 展示/轮换 + 鉴权、tools 适配、usage 估算三开关。
+    /// 与 czg 的 .env 配置一一对应，改完立即生效（AuthConfig 持久化到 UserDefaults）。
+    private var settingsGroup: some View {
+        DisclosureGroup("接口设置") {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text("API Key")
+                    Text(auth.apiKey)
+                        .font(.caption2)
+                        .monospaced()
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    Button("轮换") { auth.rotateKey() }
+                }
+                Toggle("启用 API Key 鉴权", isOn: $auth.authEnabled)
+                Toggle("工具调用协议适配", isOn: $auth.toolProtocolEnabled)
+                Toggle("用量估算 usage", isOn: $auth.estimateUsageEnabled)
+            }
+            .font(.footnote)
+            .padding(.top, 4)
+        }
+        .font(.footnote)
     }
 
     private var heartbeatText: String {
