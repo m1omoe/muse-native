@@ -228,7 +228,7 @@ if !system.isEmpty {
 parts.append("背景与任务设定：\n" + system.joined(separator: "\n\n"))
 }
 for turn in turns {
-let label = turn.role == "assistant"? "助手": "用户"
+let label = turn.role == "assistant" ? "助手" : "用户"
 parts.append("\(label)：\n\(turn.text)")
 }
 return parts.joined(separator: "\n\n")
