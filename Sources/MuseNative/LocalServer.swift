@@ -31,7 +31,7 @@ guard listener == nil else { return}
 let params = NWParameters.tcp
 params.allowLocalEndpointReuse = true
 // 只绑回环地址，不暴露到局域网（二期再做开关）
-params.requiredLocalEndpoint =.hostPort(host: "127.0.0.1", port: LocalServer.port)
+params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: LocalServer.port)
 params.requiredInterfaceType = .loopback
 do {
 let listener = try NWListener(using: params)
@@ -110,7 +110,7 @@ responder.sendError(status: 400, message: "invalid JSON body: messages required"
 return
 }
 let prompt = PromptBuilder.build(messages: messages)
-guard!prompt.isEmpty else {
+guard !prompt.isEmpty else {
 responder.sendError(status: 400, message: "empty prompt")
 return
 }
@@ -147,7 +147,7 @@ responder.sendChunk("data: [DONE]\n\n")
 responder.endChunked()
 })
 } else {
-chatHandler(prompt, { _ in}, { result in
+chatHandler(prompt, { _ in }, { result in
 switch result {
 case.success(let text):
 responder.sendJSON(status: 200, object: [
@@ -208,9 +208,9 @@ var system: [String] = []
 var turns: [(role: String, text: String)] = []
 for m in messages {
 let role = ((m["role"] as? String) ?? "").lowercased()
-let text = contentText(m["content"]).trimmingCharacters(in:.whitespacesAndNewlines)
+let text = contentText(m["content"]).trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
 if role == "tool" {
-if!text.isEmpty { turns.append(("user", "\n" + text))}
+if !text.isEmpty { turns.append(("user", "\n" + text))}
 continue
 }
 if text.isEmpty { continue}
@@ -224,7 +224,7 @@ if turns.count == 1 && system.isEmpty && turns[0].role == "user" {
 return turns[0].text
 }
 var parts: [String] = []
-if!system.isEmpty {
+if !system.isEmpty {
 parts.append("背景与任务设定：\n" + system.joined(separator: "\n\n"))
 }
 for turn in turns {
@@ -312,7 +312,7 @@ closeAfterWrites()
 
 private func enqueue(_ data: Data) {
 queue.async { [weak self] in
-guard let self = self,!self.closed else { return}
+guard let self = self, !self.closed else { return }
 self.pending.append(data)
 self.pumpWrites()
 }
@@ -327,7 +327,7 @@ self.pumpWrites()
 }
 
 private func pumpWrites() {
-guard!sending,!pending.isEmpty else { return}
+guard !sending, !pending.isEmpty else { return }
 let next = pending.removeFirst()
 if next.isEmpty {
 closed = true
@@ -373,8 +373,8 @@ self.handler = handler
 
 func start() {
 connection.stateUpdateHandler = { [weak self] state in
-if case.failed = state { self?.onClose?()}
-if case.cancelled = state { self?.onClose?()}
+if case .failed = state { self?.onClose?()}
+if case .cancelled = state { self?.onClose?()}
 }
 connection.start(queue: queue)
 receiveMore()
@@ -384,22 +384,22 @@ private func receiveMore() {
 connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) {
 [weak self] data, _, isComplete, error in
 guard let self = self else { return}
-if let data = data,!data.isEmpty {
+if let data = data, !data.isEmpty {
 self.buffer.append(data)
 self.tryDispatch()
 }
-if isComplete || error!= nil {
+if isComplete || error != nil {
 self.onClose?()
 return
 }
-if!self.dispatched {
+if !self.dispatched {
 self.receiveMore()
 }
 }
 }
 
 private func tryDispatch() {
-guard!dispatched,
+guard !dispatched,
 let headerEnd = buffer.range(of: Data("\r\n\r\n".utf8)) else { return}
 let headerData = buffer.subdata(in: 0..<headerEnd.lowerBound)
 guard let headerText = String(data: headerData, encoding:.utf8) else { return}
@@ -409,9 +409,9 @@ guard requestLine.count >= 2 else { return}
 var headers: [String: String] = [:]
 for line in lines {
 if let colon = line.firstIndex(of: ":") {
-let key = line[..<colon].trimmingCharacters(in:.whitespaces).lowercased()
+let key = line[..<colon].trimmingCharacters(in: CharacterSet.whitespaces).lowercased()
 let value = line[line.index(after: colon)...]
-.trimmingCharacters(in:.whitespaces)
+.trimmingCharacters(in: CharacterSet.whitespaces)
 headers[key] = value
 }
 }
