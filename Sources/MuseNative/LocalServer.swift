@@ -44,8 +44,8 @@ guard listener == nil else { return}
 let params = NWParameters.tcp
 params.allowLocalEndpointReuse = true
 // 只绑回环地址，不暴露到局域网
-params.requiredLocalEndpoint =.hostPort(host: "127.0.0.1", port: LocalServer.port)
-params.requiredInterfaceType =.loopback
+params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: LocalServer.port)
+params.requiredInterfaceType = .loopback
 do {
 let listener = try NWListener(using: params)
 listener.stateUpdateHandler = { [weak self] state in
@@ -113,7 +113,7 @@ return token == key
 }
 
 private func estimateOn() -> Bool {
-return authConfig?.estimateUsageEnabled?? false
+return authConfig?.estimateUsageEnabled ?? false
 }
 
 private func usageHeaders() -> [String: String] {
@@ -129,7 +129,7 @@ return
 }
 let exempt = request.method == "GET"
 && (request.path == "/healthz" || request.path == "/readyz")
-if !exempt &&!isAuthorized(request) {
+if !exempt && !isAuthorized(request) {
 responder.sendError(status: 401,
 message: "API key 无效或缺失 (需提供 x-api-key 或 Authorization: Bearer)")
 return
@@ -141,7 +141,7 @@ responder.sendJSON(status: 200, object: [
 "time": Int(Date().timeIntervalSince1970),
 ])
 case ("GET", "/readyz"):
-let running = pageReadyProvider?()?? false
+let running = pageReadyProvider?() ?? false
 responder.sendJSON(status: 200, object: [
 "status": running ? "ready" : "no_account",
 "accounts": running ? 1 : 0,
@@ -160,7 +160,7 @@ case ("POST", "/v1/messages"):
 handleMessages(request, responder: responder)
 case ("GET", "/admin/apikey"):
 responder.sendJSON(status: 200, object: [
-"api_key": authConfig?.apiKey?? "",
+"api_key": authConfig?.apiKey ?? "",
 "base_url": "",
 "models_url": "",
 "media_url": "/v1/media/{name}",
@@ -231,9 +231,9 @@ if !toolNote.isEmpty {
 prompt = prompt + "\n\n" + toolNote
 }
 let model = Models.resolve(json["model"] as? String, default: Models.spark)
-let stream = (json["stream"] as? Bool)?? false
+let stream = (json["stream"] as? Bool) ?? false
 let streamOptions = json["stream_options"] as? [String: Any]
-let wantUsage = (streamOptions?["include_usage"] as? Bool)?? false
+let wantUsage = (streamOptions?["include_usage"] as? Bool) ?? false
 let estimate = estimateOn()
 let completionID = "chatcmpl-" + UUID().uuidString
 let created = Int(Date().timeIntervalSince1970)
@@ -365,7 +365,7 @@ responder.sendError(status: 500, message: "chat driver not ready")
 return
 }
 let model = Models.resolve(json["model"] as? String, default: Models.spark)
-let stream = (json["stream"] as? Bool)?? false
+let stream = (json["stream"] as? Bool) ?? false
 let estimate = estimateOn()
 let rid = LocalServer.hexID("resp_")
 let mid = LocalServer.hexID("msg_")
@@ -395,9 +395,9 @@ return [
 "content": content,
 ]],
 "usage": [
-"input_tokens": usage["prompt_tokens"]?? 0,
-"output_tokens": usage["completion_tokens"]?? 0,
-"total_tokens": usage["total_tokens"]?? 0,
+"input_tokens": usage["prompt_tokens"] ?? 0,
+"output_tokens": usage["completion_tokens"] ?? 0,
+"total_tokens": usage["total_tokens"] ?? 0,
 ],
 ]
 }
@@ -493,11 +493,11 @@ continue
 }
 guard let d = item as? [String: Any] else { continue}
 if let role = d["role"] as? String {
-msgs.append(["role": role, "content": d["content"]?? ""])
+msgs.append(["role": role, "content": d["content"] ?? ""])
 } else if (d["type"] as? String) == "input_text" {
-msgs.append(["role": "user", "content": (d["text"] as? String)?? ""])
+msgs.append(["role": "user", "content": (d["text"] as? String) ?? ""])
 } else if (d["type"] as? String) == "function_call_output" {
-let output = (d["output"] as? String)?? JSONUtil.stringify(d["output"]?? "")
+let output = (d["output"] as? String) ?? JSONUtil.stringify(d["output"] ?? "")
 msgs.append(["role": "user", "content": "【工具执行结果】\n" + output])
 } else if (d["type"] as? String) == "function_call" {
 msgs.append(["role": "assistant",
@@ -526,7 +526,7 @@ return
 }
 let prompt = flat.prompt
 let model = Models.resolve(json["model"] as? String, default: Models.spark)
-let stream = (json["stream"] as? Bool)?? false
+let stream = (json["stream"] as? Bool) ?? false
 let estimate = estimateOn()
 let msgID = LocalServer.hexID("msg_")
 
@@ -546,7 +546,7 @@ responder.sendEvent("message_start", [
 "stop_reason": NSNull(),
 "stop_sequence": NSNull(),
 "usage": [
-"input_tokens": startUsage["prompt_tokens"]?? 0,
+"input_tokens": startUsage["prompt_tokens"] ?? 0,
 "output_tokens": 0,
 ],
 ],
@@ -580,7 +580,7 @@ prompt: prompt, completion: full, enabled: estimate)
 responder.sendEvent("message_delta", [
 "type": "message_delta",
 "delta": ["stop_reason": "end_turn", "stop_sequence": NSNull()],
-"usage": ["output_tokens": finalUsage["completion_tokens"]?? 0],
+"usage": ["output_tokens": finalUsage["completion_tokens"] ?? 0],
 ])
 responder.sendEvent("message_stop", ["type": "message_stop"])
 case .failure(let error):
@@ -608,8 +608,8 @@ responder.sendJSON(status: 200, object: [
 "stop_reason": "end_turn",
 "stop_sequence": NSNull(),
 "usage": [
-"input_tokens": usage["prompt_tokens"]?? 0,
-"output_tokens": usage["completion_tokens"]?? 0,
+"input_tokens": usage["prompt_tokens"] ?? 0,
+"output_tokens": usage["completion_tokens"] ?? 0,
 ],
 ], extraHeaders: self.usageHeaders())
 case .failure(let error):
@@ -639,9 +639,9 @@ systemText = parts.joined(separator: "\n")
 .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
 }
 var turns: [(role: String, text: String)] = []
-for item in (json["messages"] as? [Any])?? [] {
+for item in (json["messages"] as? [Any]) ?? [] {
 guard let m = item as? [String: Any] else { continue}
-let role = ((m["role"] as? String)?? "")
+let role = ((m["role"] as? String) ?? "")
 .trimmingCharacters(in: CharacterSet.whitespaces).lowercased()
 var text = ""
 if let s = m["content"] as? String {
@@ -652,7 +652,7 @@ for block in blocks {
 if let d = block as? [String: Any] {
 let blockType = d["type"] as? String
 if blockType == "text" {
-textBlocks.append((d["text"] as? String)?? "")
+textBlocks.append((d["text"] as? String) ?? "")
 } else if blockType == "tool_result" {
 if let sub = d["content"] as? [Any] {
 let subs = sub.compactMap { element -> String? in
@@ -664,8 +664,8 @@ textBlocks.append("【工具结果】\n" + subs.joined(separator: "\n"))
 textBlocks.append("【工具结果】\n" + ((d["content"] as? String) ?? ""))
 }
 } else if blockType == "tool_use" {
-let name = (d["name"] as? String)?? ""
-let input = JSONUtil.stringify(d["input"]?? [String: Any]())
+let name = (d["name"] as? String) ?? ""
+let input = JSONUtil.stringify(d["input"] ?? [String: Any]())
 textBlocks.append("【调用工具 \(name)】: \(input)")
 }
 } else if let s = block as? String {
@@ -724,7 +724,7 @@ return
 }
 var idx = text.startIndex
 while idx < text.endIndex {
-let next = text.index(idx, offsetBy: 2, limitedBy: text.endIndex)?? text.endIndex
+let next = text.index(idx, offsetBy: 2, limitedBy: text.endIndex) ?? text.endIndex
 emit(String(text[idx..<next]))
 idx = next
 if idx < text.endIndex {
@@ -738,16 +738,16 @@ private static func toolCallDeltaGroups(_ calls: [[String: Any]]) -> [[[String: 
 var head: [[String: Any]] = []
 var body: [[String: Any]] = []
 for (i, call) in calls.enumerated() {
-let fn = (call["function"] as? [String: Any])?? [:]
+let fn = (call["function"] as? [String: Any]) ?? [:]
 head.append([
 "index": i,
-"id": (call["id"] as? String)?? "",
+"id": (call["id"] as? String) ?? "",
 "type": "function",
-"function": ["name": (fn["name"] as? String)?? "", "arguments": ""],
+"function": ["name": (fn["name"] as? String) ?? "", "arguments": ""],
 ])
 body.append([
 "index": i,
-"function": ["arguments": (fn["arguments"] as? String)?? ""],
+"function": ["arguments": (fn["arguments"] as? String) ?? ""],
 ])
 }
 return [head, body]
@@ -778,7 +778,7 @@ return
 }
 var idx = text.startIndex
 while idx < text.endIndex {
-let next = text.index(idx, offsetBy: 2, limitedBy: text.endIndex)?? text.endIndex
+let next = text.index(idx, offsetBy: 2, limitedBy: text.endIndex) ?? text.endIndex
 emit(String(text[idx..<next]))
 idx = next
 if idx < text.endIndex {
@@ -806,7 +806,7 @@ static func build(messages: [[String: Any]]) -> String {
 var system: [String] = []
 var turns: [(role: String, text: String)] = []
 for m in messages {
-let role = ((m["role"] as? String)?? "")
+let role = ((m["role"] as? String) ?? "")
 .trimmingCharacters(in: CharacterSet.whitespaces).lowercased()
 let text = contentText(m["content"])
 .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
@@ -859,7 +859,7 @@ for item in arr {
 if let d = item as? [String: Any] {
 let t = d["type"] as? String
 if t == nil || t == "text" || t == "input_text" || t == "output_text" {
-parts.append((d["text"] as? String)?? "")
+parts.append((d["text"] as? String) ?? "")
 } else if t == "image_url" {
 parts.append("[图片]")
 }
@@ -898,7 +898,7 @@ self.queue = queue
 }
 
 func sendJSON(status: Int, object: [String: Any], extraHeaders: [String: String] = [:]) {
-let body = (try? JSONSerialization.data(withJSONObject: object))?? Data()
+let body = (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
 var head = "HTTP/1.1 \(status) \(HTTPResponder.reason(status))\r\n"
 head += "Content-Type: application/json\r\n"
 head += "Content-Length: \(body.count)\r\n"
@@ -1088,7 +1088,7 @@ let value = line[line.index(after: colon)...]
 headers[key] = value
 }
 }
-let contentLength = Int(headers["content-length"]?? "0")?? 0
+let contentLength = Int(headers["content-length"] ?? "0") ?? 0
 let bodyStart = headerEnd.upperBound
 guard buffer.count - bodyStart >= contentLength else { return} // body 还没到齐
 let body = contentLength > 0

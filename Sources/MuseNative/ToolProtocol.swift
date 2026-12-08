@@ -32,9 +32,9 @@ guard let tools = tools,!tools.isEmpty else { return ""}
 var items: [String] = []
 for raw in tools {
 guard let tool = raw as? [String: Any] else { continue}
-let fn = (tool["function"] as? [String: Any])?? tool
+let fn = (tool["function"] as? [String: Any]) ?? tool
 guard let name = fn["name"] as? String,!name.isEmpty else { continue}
-let desc = (fn["description"] as? String)?? ""
+let desc = (fn["description"] as? String) ?? ""
 var head = "\(items.count + 1). \(name)"
 if !desc.isEmpty { head += " — " + desc}
 items.append(head + "\n   参数：\n" + describeParams(fn["parameters"]))
@@ -47,13 +47,13 @@ return protocolHead + "\n" + items.joined(separator: "\n") + "\n"
 /// 注：czg 按 dict 插入序输出，Swift 字典无序，这里按参数名排序保证输出稳定。
 private static func describeParams(_ params: Any?) -> String {
 guard let params = params as? [String: Any] else { return "      （无参数）"}
-let props = (params["properties"] as? [String: Any])?? [:]
+let props = (params["properties"] as? [String: Any]) ?? [:]
 if props.isEmpty { return "      （无参数）"}
-let required = Set(((params["required"] as? [Any])?? []).compactMap { $0 as? String})
+let required = Set(((params["required"] as? [Any]) ?? []).compactMap { $0 as? String})
 var lines: [String] = []
 for name in props.keys.sorted() {
-let spec = (props[name] as? [String: Any])?? [:]
-let type = (spec["type"] as? String)?? "any"
+let spec = (props[name] as? [String: Any]) ?? [:]
+let type = (spec["type"] as? String) ?? "any"
 let req = required.contains(name) ? "必填" : "可选"
 var line = "      - \(name) (\(type), \(req))"
 if let desc = spec["description"] as? String {
@@ -122,14 +122,14 @@ return (nil, text)
 /// _as_tool_calls 直译：不像工具调用就返回 nil。
 private static func asToolCalls(_ obj: Any?) -> [[String: Any]]? {
 guard let obj = obj else { return nil}
-let raw: [Any] = (obj as? [Any])?? [obj]
+let raw: [Any] = (obj as? [Any]) ?? [obj]
 if raw.isEmpty { return nil}
 var out: [[String: Any]] = []
 for item in raw {
 guard let d = item as? [String: Any] else { return nil}
-let name = (d["tool"] as? String)?? (d["name"] as? String)?? (d["function"] as? String)
+let name = (d["tool"] as? String) ?? (d["name"] as? String) ?? (d["function"] as? String)
 guard let name = name,!name.isEmpty else { return nil}
-var args: Any = d["arguments"]?? d["parameters"]?? d["args"]?? [String: Any]()
+var args: Any = d["arguments"] ?? d["parameters"] ?? d["args"] ?? [String: Any]()
 if !(args is String) {
 args = JSONUtil.stringify(args)
 }
