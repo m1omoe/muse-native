@@ -245,7 +245,7 @@ responder.sendChunk(LocalServer.sseData(LocalServer.chunkObject(
 id: completionID, created: created, model: model,
 delta: ["role": "assistant"], finishReason: nil)))
 var fullText = ""
-let bufferOnly =!toolNote.isEmpty
+let bufferOnly = !toolNote.isEmpty
 let pacer = DeltaPacer { piece in
 responder.sendChunk(LocalServer.sseData(LocalServer.chunkObject(
 id: completionID, created: created, model: model,
@@ -1061,7 +1061,7 @@ if let data = data,!data.isEmpty {
 self.buffer.append(data)
 self.tryDispatch()
 }
-if isComplete || error!= nil {
+if isComplete || error != nil {
 self.onClose?()
 return
 }
@@ -1095,7 +1095,7 @@ let body = contentLength > 0
 ? buffer.subdata(in: bodyStart..<(bodyStart + contentLength)): nil
 dispatched = true
 let rawTarget = String(requestLine[1])
-let path = String(rawTarget.prefix(while: { $0!= "?"}))
+let path = String(rawTarget.prefix(while: { $0 != "?"}))
 let request = HTTPRequest(method: String(requestLine[0]),
 path: path,
 headers: headers, body: body)
