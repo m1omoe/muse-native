@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WebKit
 
 struct WebViewContainer: UIViewRepresentable {
@@ -17,6 +18,7 @@ struct ContentView: View {
     @EnvironmentObject var heartbeat: Heartbeat
     @EnvironmentObject var audioKeepAlive: SilentAudioKeepAlive
     @State private var locationOn: Bool = false
+    @State private var keyCopied: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -80,7 +82,13 @@ struct ContentView: View {
                         .monospaced()
                         .lineLimit(1)
                         .truncationMode(.middle)
+                        .textSelection(.enabled)
                     Spacer()
+                    Button(keyCopied ? "已复制" : "复制") {
+                        UIPasteboard.general.string = auth.apiKey
+                        keyCopied = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { keyCopied = false }
+                    }
                     Button("轮换") { auth.rotateKey() }
                 }
                 Toggle("启用 API Key 鉴权", isOn: $auth.authEnabled)
