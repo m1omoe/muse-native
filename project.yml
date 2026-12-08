@@ -1,0 +1,33 @@
+name: MuseNative
+options:
+  bundleIdPrefix: app.cyan4457.coral6346
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    GENERATE_INFOPLIST_FILE: NO
+    DEVELOPMENT_TEAM: ""
+targets:
+  MuseNative:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Sources/MuseNative
+    info:
+      path: Sources/MuseNative/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.cyan4457.coral6346.muse
+        PRODUCT_NAME: MuseNative
+        INFOPLIST_FILE: Sources/MuseNative/Info.plist
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+    scheme:
+      gatherCoverageData: false
